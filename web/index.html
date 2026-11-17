@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>留言反馈</title>
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <main class="public-shell">
+      <header class="public-header">
+        <p class="brand">ZPIKA</p>
+        <h1>留言反馈</h1>
+        <p>遇到问题或有改进建议，可以直接告诉我们。</p>
+      </header>
+
+      <section class="feedback-panel" aria-labelledby="feedback-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="feedback-title">提交反馈</h2>
+            <p>请与站点内邮箱保持一致，方便管理员排查问题。</p>
+          </div>
+          <span class="status-dot" aria-hidden="true"></span>
+        </div>
+
+        <form id="feedback-form" novalidate>
+          <div class="field">
+            <label for="email">联系邮箱</label>
+            <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required placeholder="name@example.com" />
+            <p class="field-error" id="email-error"></p>
+          </div>
+          <div class="field">
+            <div class="field-label-row">
+              <label for="content">反馈内容</label>
+              <span id="content-count">0 / 4000</span>
+            </div>
+            <p class="field-hint feedback-format-hint">建议格式（非必填，可按需修改或删除）</p>
+            <textarea id="content" name="content" minlength="10" maxlength="4000" required>时间：
+渠道：
+模型：
+问题：</textarea>
+            <p class="field-error" id="content-error"></p>
+          </div>
+          <div class="honeypot" aria-hidden="true">
+            <label for="website">网站</label>
+            <input id="website" name="website" type="text" tabindex="-1" autocomplete="off" />
+          </div>
+          <div class="form-footer">
+            <p>提交后会立即通知管理员。</p>
+            <button id="submit-button" type="submit">提交反馈</button>
+          </div>
+        </form>
+
+        <div id="success-state" class="success-state" hidden>
+          <div class="success-mark" aria-hidden="true">✓</div>
+          <h2>反馈已提交</h2>
+          <p>管理员已收到通知。可在下方“我的留言”查看处理进度与回复。</p>
+          <button id="submit-another" type="button" class="secondary-button">继续提交</button>
+        </div>
+      </section>
+
+      <section class="history-section" aria-labelledby="history-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="history-title">我的留言</h2>
+            <p>输入提交留言时使用的邮箱，查看回复并继续沟通。</p>
+          </div>
+        </div>
+        <div class="refresh-controls" aria-label="留言刷新设置">
+          <div class="refresh-actions">
+            <button id="history-refresh" type="button" class="secondary-button" aria-label="手动刷新留言" disabled>刷新</button>
+            <select id="history-refresh-interval" aria-label="自动刷新间隔" disabled>
+              <option value="10">每 10 秒</option>
+              <option value="30" selected>每 30 秒</option>
+              <option value="60">每 60 秒</option>
+            </select>
+            <button id="history-auto-refresh" type="button" class="secondary-button" aria-pressed="false" disabled>开启自动刷新</button>
+          </div>
+          <span id="history-refresh-status" class="refresh-status">自动刷新已关闭</span>
+        </div>
+        <form id="lookup-form" class="lookup-form" novalidate>
+          <div class="field lookup-field">
+            <label for="lookup-email">联系邮箱</label>
+            <div class="lookup-row">
+              <input id="lookup-email" type="email" maxlength="254" autocomplete="email" required placeholder="name@example.com" />
+              <button id="lookup-button" type="submit">查询留言</button>
+            </div>
+            <p id="lookup-error" class="field-error"></p>
+          </div>
+        </form>
+        <div id="history-summary" class="history-summary" hidden></div>
+        <div id="history-list" class="history-list"></div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="/assets/app.js" defer></script>
+  </body>
+</html>
