@@ -32,6 +32,13 @@ printf '%s' 'https://api.day.app/你的设备密钥' > secrets/bootstrap-bark-ur
 printf '管理员口令：%s\n' "$admin_token"
 ```
 
+镜像以非 root 用户 `10001:10001` 运行。Compose 的本地文件型 secret 会保留宿主机权限，因此部署前还需要让容器组具备只读权限：
+
+```bash
+chown root:10001 secrets/encryption-key secrets/session-key secrets/admin-token-hash secrets/bootstrap-bark-url
+chmod 640 secrets/encryption-key secrets/session-key secrets/admin-token-hash secrets/bootstrap-bark-url
+```
+
 管理员口令只在初始化时显示，应保存到密码管理器。Bark 地址也可以先留空，之后在管理后台配置。
 
 ## 构建与发布
