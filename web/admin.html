@@ -10,7 +10,10 @@
   <body class="admin-body">
     <main id="login-view" class="login-shell">
       <form id="login-form" class="login-panel">
-        <p class="brand">ZPIKA</p>
+        <div class="login-panel-header">
+          <p class="brand">ZPIKA</p>
+          <a class="quiet-link" href="/embed">返回留言页</a>
+        </div>
         <h1>反馈管理</h1>
         <p>使用管理员口令登录。</p>
         <div class="field">
@@ -28,7 +31,10 @@
           <p class="brand">ZPIKA</p>
           <h1>反馈管理</h1>
         </div>
-        <button id="logout-button" type="button" class="secondary-button">退出</button>
+        <div class="admin-header-actions">
+          <a class="quiet-link" href="/embed">返回留言页</a>
+          <button id="logout-button" type="button" class="secondary-button">退出</button>
+        </div>
       </header>
 
       <nav class="admin-tabs" aria-label="后台功能">

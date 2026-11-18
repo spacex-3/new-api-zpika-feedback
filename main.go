@@ -215,7 +215,7 @@ func (a *App) securityHeaders(next http.Handler) http.Handler {
 			return
 		}
 		frameAncestors := "'none'"
-		if r.URL.Path == "/embed" && len(a.embedParentOrigins) > 0 {
+		if (r.URL.Path == "/embed" || r.URL.Path == "/embed/admin") && len(a.embedParentOrigins) > 0 {
 			frameAncestors = strings.Join(a.embedParentOrigins, " ")
 		}
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors "+frameAncestors)
@@ -246,6 +246,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("PUT /api/admin/settings", a.auth.requireSession(a.updateSettings))
 	mux.HandleFunc("POST /api/admin/notifications/test", a.auth.requireSession(a.testNotification))
 	mux.HandleFunc("GET /admin", a.serveAdmin)
+	mux.HandleFunc("GET /embed/admin", a.serveAdmin)
 	mux.HandleFunc("GET /embed", a.serveIndex)
 	mux.HandleFunc("GET /", a.serveIndex)
 	mux.Handle("GET /assets/", http.StripPrefix("/assets/", a.static))
@@ -261,7 +262,7 @@ func (a *App) serveIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) serveAdmin(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/admin" {
+	if r.URL.Path != "/admin" && r.URL.Path != "/embed/admin" {
 		http.NotFound(w, r)
 		return
 	}

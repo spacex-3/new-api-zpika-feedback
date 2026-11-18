@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,6 +21,47 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestEmbeddedPagesLinkBetweenFeedbackAndAdmin(t *testing.T) {
+	publicPage, err := fs.ReadFile(webFiles, "web/index.html")
+	require.NoError(t, err)
+	assert.Contains(t, string(publicPage), `class="quiet-link admin-entry" href="/embed/admin"`)
+	assert.NotContains(t, string(publicPage), `target="_blank"`)
+
+	adminPage, err := fs.ReadFile(webFiles, "web/admin.html")
+	require.NoError(t, err)
+	assert.Contains(t, string(adminPage), `class="quiet-link" href="/embed"`)
+}
+
+func TestEmbeddedAdminRouteUsesTrustedFramePolicy(t *testing.T) {
+	auth, err := NewAuth(
+		"5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8",
+		[]byte("01234567890123456789012345678901"),
+		"https://feedback.example.com",
+		false,
+		false,
+	)
+	require.NoError(t, err)
+	app := &App{
+		auth:               auth,
+		allowedHost:        "feedback.example.com",
+		embedParentOrigins: []string{"https://new-api.example.com"},
+	}
+	handler := app.routes()
+
+	embeddedRequest := httptest.NewRequest(http.MethodGet, "https://feedback.example.com/embed/admin", nil)
+	embeddedResponse := httptest.NewRecorder()
+	handler.ServeHTTP(embeddedResponse, embeddedRequest)
+	assert.Equal(t, http.StatusOK, embeddedResponse.Code)
+	assert.Contains(t, embeddedResponse.Body.String(), "反馈管理")
+	assert.Contains(t, embeddedResponse.Header().Get("Content-Security-Policy"), "frame-ancestors https://new-api.example.com")
+
+	standaloneRequest := httptest.NewRequest(http.MethodGet, "https://feedback.example.com/admin", nil)
+	standaloneResponse := httptest.NewRecorder()
+	handler.ServeHTTP(standaloneResponse, standaloneRequest)
+	assert.Equal(t, http.StatusOK, standaloneResponse.Code)
+	assert.Contains(t, standaloneResponse.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'")
+}
 
 func TestStorePersistsEncryptedFeedbackAndStatus(t *testing.T) {
 	key := bytes.Repeat([]byte{7}, 32)

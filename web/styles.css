@@ -43,7 +43,7 @@ button:disabled { cursor: wait; opacity: 0.58; }
 [hidden] { display: none !important; }
 .brand { margin: 0 0 10px; color: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: 0.16em; }
 .public-shell { width: min(720px, calc(100% - 32px)); margin: 0 auto; padding: 56px 0 72px; }
-.public-header { margin-bottom: 28px; }
+.public-header { position: relative; margin-bottom: 28px; padding-right: 52px; }
 .public-header h1, .admin-header h1, .login-panel h1 { margin: 0; font-size: clamp(28px, 5vw, 40px); line-height: 1.15; }
 .public-header > p:last-child, .login-panel > p, .settings-panel > div > p { margin: 12px 0 0; color: var(--muted); }
 .feedback-panel, .login-panel, .settings-panel {
@@ -85,6 +85,13 @@ button {
 button:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
 .secondary-button { border-color: var(--border); background: var(--surface); color: var(--text); }
 .secondary-button:hover:not(:disabled) { background: var(--surface-muted); border-color: var(--border); }
+.quiet-link {
+  display: inline-flex; align-items: center; min-height: 32px; border: 1px solid transparent; border-radius: 6px; padding: 5px 8px;
+  color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; transition: color 150ms, background 150ms;
+}
+.quiet-link:hover { background: var(--surface-muted); color: var(--text); }
+.quiet-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.admin-entry { position: absolute; top: -6px; right: 0; }
 .success-state { padding: 42px 0 16px; text-align: center; }
 .success-mark { width: 48px; height: 48px; margin: 0 auto 18px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); font-size: 24px; font-weight: 750; }
 .success-state h2 { margin: 0; font-size: 22px; }
@@ -105,6 +112,9 @@ button:hover:not(:disabled) { background: var(--accent-hover); border-color: var
 .toast.visible { transform: translate(-50%, 0); opacity: 1; }
 .login-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
 .login-panel { width: min(420px, 100%); }
+.login-panel-header, .admin-header-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.login-panel-header { margin-bottom: 10px; }
+.login-panel-header .brand { margin: 0; }
 .login-panel .field { margin-top: 28px; }
 .login-panel > button { width: 100%; }
 .admin-shell { width: min(1120px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 64px; }
