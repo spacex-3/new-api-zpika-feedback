@@ -15,6 +15,8 @@ import (
 	"time"
 )
 
+const feedbackBarkGroup = "留言反馈"
+
 var blockedOutboundPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("0.0.0.0/8"),
 	netip.MustParsePrefix("10.0.0.0/8"),
@@ -95,7 +97,14 @@ func buildBarkRequest(endpoint, title, content, targetURL string) (*http.Request
 		if err != nil {
 			return nil, err
 		}
-		return http.NewRequest(http.MethodGet, finalURL, nil)
+		request, err := http.NewRequest(http.MethodGet, finalURL, nil)
+		if err != nil {
+			return nil, err
+		}
+		query := request.URL.Query()
+		query.Set("group", feedbackBarkGroup)
+		request.URL.RawQuery = query.Encode()
+		return request, nil
 	}
 	parsed, _ := url.Parse(endpoint)
 	path := strings.Trim(parsed.Path, "/")
@@ -110,10 +119,16 @@ func buildBarkRequest(endpoint, title, content, targetURL string) (*http.Request
 	segments[len(segments)-1] = "push"
 	parsed.Path = "/" + strings.Join(segments, "/")
 	parsed.RawPath = ""
+	// The JSON payload owns grouping. Remove any stale URL group so Bark
+	// versions cannot apply a conflicting query parameter over the payload.
+	query := parsed.Query()
+	query.Del("group")
+	parsed.RawQuery = query.Encode()
 	payload := map[string]string{
 		"device_key": deviceKey,
 		"title":      title,
 		"body":       content,
+		"group":      feedbackBarkGroup,
 	}
 	if targetURL != "" {
 		payload["url"] = targetURL

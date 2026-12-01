@@ -114,11 +114,27 @@ func TestBuildBarkRequestUsesUTF8JSONForStandardEndpoint(t *testing.T) {
 	assert.Equal(t, "device-key", payload["device_key"])
 	assert.Equal(t, "反馈内容：\n中文内容\n\n答复地址：\nhttps://kf.zpika.com/admin", payload["body"])
 	assert.Equal(t, "https://kf.zpika.com/admin", payload["url"])
+	assert.Equal(t, "留言反馈", payload["group"])
 
-	template, err := buildBarkRequest("https://bark.example/key/{{title}}/{{content}}?group=feedback", "标题", "内容", "https://kf.zpika.com/admin")
+	for _, endpoint := range []string{
+		"https://bark.example/key/{{title}}/{{content}}",
+		"https://bark.example/key/{{title}}/{{content}}?group=feedback&group=other&sound=bell",
+	} {
+		template, err := buildBarkRequest(endpoint, "标题", "内容", "https://kf.zpika.com/admin")
+		require.NoError(t, err)
+		assert.Equal(t, http.MethodGet, template.Method)
+		assert.Equal(t, []string{"留言反馈"}, template.URL.Query()["group"])
+		if strings.Contains(endpoint, "sound=") {
+			assert.Equal(t, "bell", template.URL.Query().Get("sound"))
+		}
+	}
+
+	standard, err := buildBarkRequest("https://bark.example/device-key?group=old&sound=bell", "标题", "内容", "")
 	require.NoError(t, err)
-	assert.Equal(t, http.MethodGet, template.Method)
-	assert.Contains(t, template.URL.String(), "group=feedback")
+	assert.NotContains(t, standard.URL.Query(), "group")
+	assert.Equal(t, "bell", standard.URL.Query().Get("sound"))
+	require.NoError(t, json.NewDecoder(standard.Body).Decode(&payload))
+	assert.Equal(t, "留言反馈", payload["group"])
 }
 
 func TestStoreEmailLookupAndReplyOwnership(t *testing.T) {
