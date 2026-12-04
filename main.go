@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"encoding/base64"
 	"encoding/json"
@@ -245,6 +246,10 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/settings", a.auth.requireSession(a.adminSettings))
 	mux.HandleFunc("PUT /api/admin/settings", a.auth.requireSession(a.updateSettings))
 	mux.HandleFunc("POST /api/admin/notifications/test", a.auth.requireSession(a.testNotification))
+	mux.HandleFunc("GET /api/admin/mail", a.auth.requireSession(a.mailSettings))
+	mux.HandleFunc("PUT /api/admin/mail", a.auth.requireSession(a.updateMailSettings))
+	mux.HandleFunc("POST /api/admin/mail/test", a.auth.requireSession(a.testMail))
+	mux.HandleFunc("POST /api/admin/feedbacks/{id}/replies/{reply}/mail/retry", a.auth.requireSession(a.retryMail))
 	mux.HandleFunc("GET /admin", a.serveAdmin)
 	mux.HandleFunc("GET /embed/admin", a.serveAdmin)
 	mux.HandleFunc("GET /embed", a.serveIndex)
@@ -507,7 +512,7 @@ func (a *App) session(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) listFeedbacks(w http.ResponseWriter, _ *http.Request) {
 	feedbacks := a.store.List()
-	writeJSON(w, http.StatusOK, map[string]any{"feedbacks": feedbacks, "total": len(feedbacks)})
+	writeJSON(w, http.StatusOK, map[string]any{"feedbacks": feedbacks, "total": len(feedbacks), "mail_jobs": a.store.MailJobs()})
 }
 
 func (a *App) updateFeedback(w http.ResponseWriter, r *http.Request) {
@@ -555,7 +560,7 @@ func (a *App) createAdminReply(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "保存回复失败"})
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"feedback": feedback})
+	writeJSON(w, http.StatusCreated, map[string]any{"feedback": feedback, "mail_jobs": a.store.MailJobs()})
 }
 
 func (a *App) adminSettings(w http.ResponseWriter, _ *http.Request) {
@@ -601,10 +606,14 @@ func main() {
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 		WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second,
 	}
+	mailContext, stopMail := context.WithCancel(context.Background())
+	defer stopMail()
+	app.startMailer(mailContext)
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	go func() {
 		<-stop
+		stopMail()
 		_ = server.Close()
 	}()
 	slog.Info("feedback service listening", "address", server.Addr)

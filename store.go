@@ -48,6 +48,8 @@ type Store struct {
 	statePath string
 	key       []byte
 	state     persistedState
+	mailPath  string
+	mail      mailState
 }
 
 func NewStore(dataDir string, key []byte) (*Store, error) {
@@ -59,10 +61,14 @@ func NewStore(dataDir string, key []byte) (*Store, error) {
 	}
 	store := &Store{
 		statePath: filepath.Join(dataDir, "feedback-state.enc"),
+		mailPath:  filepath.Join(dataDir, "mail-state.enc"),
 		key:       slices.Clone(key),
 		state:     persistedState{Version: stateVersion, Feedbacks: []Feedback{}},
 	}
 	if err := store.load(); err != nil {
+		return nil, err
+	}
+	if err := store.loadMail(); err != nil {
 		return nil, err
 	}
 	return store, nil
@@ -234,7 +240,13 @@ func (s *Store) AddReply(id, author, email, content string) (Feedback, error) {
 		}
 		previous := cloneFeedback(*feedback)
 		now := time.Now().UTC()
-		feedback.Replies = append(feedback.Replies, Reply{ID: replyID, Author: author, Content: content, CreatedAt: now})
+		reply := Reply{ID: replyID, Author: author, Content: content, CreatedAt: now}
+		if author == "admin" {
+			if err := s.prepareMailLocked(*feedback, reply); err != nil {
+				return Feedback{}, err
+			}
+		}
+		feedback.Replies = append(feedback.Replies, reply)
 		feedback.UpdatedAt = now
 		if err := s.saveLocked(); err != nil {
 			s.state.Feedbacks[i] = previous

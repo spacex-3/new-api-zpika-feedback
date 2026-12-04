@@ -10,6 +10,7 @@ const adminAutoRefresh = document.querySelector('#admin-auto-refresh')
 const adminRefreshStatus = document.querySelector('#admin-refresh-status')
 let csrfToken = ''
 let feedbacks = []
+let mailJobs = {}
 const adminReplyDrafts = new Map()
 let toastTimer
 let adminRefreshTimer
@@ -60,12 +61,21 @@ function formatTime(value) {
 
 const statusNames = { new: '待处理', processing: '处理中', resolved: '已解决' }
 
+function renderMailStatus(reply) {
+  const job = mailJobs[reply.id]
+  if (!job) return ''
+  const labels = { pending: '邮件待发送', sending: '邮件发送中', accepted: '邮件服务器已接受', failed: '邮件发送失败', uncertain: '邮件结果待确认' }
+  const retry = ['failed', 'uncertain'].includes(job.status)
+  return `<div class="mail-delivery"><span>${labels[job.status] || '邮件状态未知'}${job.attempts ? ` · 已尝试 ${job.attempts} 次` : ''}${job.error ? `：${escapeHTML(job.error)}` : ''}</span>${retry ? `<button class="secondary-button" type="button" data-mail-retry="${escapeHTML(reply.id)}" data-feedback-id="${escapeHTML(job.feedback_id)}" data-uncertain="${job.status === 'uncertain'}">补发邮件</button>` : ''}</div>`
+}
+
 function renderReplies(replies = []) {
   if (!replies.length) return '<p class="no-replies">暂无对话回复</p>'
   return `<div class="reply-list admin-reply-list">${replies.map((reply) => `
     <div class="reply reply-${escapeHTML(reply.author)}">
       <div class="reply-meta"><strong>${reply.author === 'admin' ? '管理员回复' : '客户回复'}</strong><time>${formatTime(reply.created_at)}</time></div>
       <p>${escapeHTML(reply.content)}</p>
+      ${reply.author === 'admin' ? renderMailStatus(reply) : ''}
     </div>`).join('')}</div>`
 }
 
@@ -93,7 +103,7 @@ function renderFeedbacks() {
       ${renderReplies(item.replies)}
       <form class="reply-form admin-reply-form" data-admin-reply="${escapeHTML(item.id)}">
         <label for="admin-reply-${escapeHTML(item.id)}">回复客户</label>
-        <textarea id="admin-reply-${escapeHTML(item.id)}" maxlength="4000" required placeholder="输入回复内容，客户可在留言查询页看到"></textarea>
+        <textarea id="admin-reply-${escapeHTML(item.id)}" maxlength="4000" required placeholder="输入回复内容，启用邮件提醒后会同时通知客户"></textarea>
         <div class="reply-form-footer"><span>最多 4000 个字</span><button type="submit">发送回复</button></div>
       </form>
       <div class="feedback-actions">
@@ -134,6 +144,7 @@ async function loadFeedbacks({ silent = false } = {}) {
   try {
     const data = await api('/api/admin/feedbacks')
     feedbacks = data.feedbacks || []
+    mailJobs = data.mail_jobs || {}
     renderFeedbacks()
     return true
   } catch (error) {
@@ -181,7 +192,7 @@ async function initialize() {
     const session = await api('/api/admin/session')
     csrfToken = session.csrf_token
     showAdmin()
-    await Promise.all([loadFeedbacks(), loadSettings()])
+    await Promise.all([loadFeedbacks(), loadSettings(), loadMailSettings()])
   } catch {
     showLogin()
   }
@@ -200,7 +211,7 @@ document.querySelector('#login-form').addEventListener('submit', async (event) =
     csrfToken = data.csrf_token
     document.querySelector('#admin-token').value = ''
     showAdmin()
-    await Promise.all([loadFeedbacks(), loadSettings()])
+    await Promise.all([loadFeedbacks(), loadSettings(), loadMailSettings()])
   } catch (error) {
     errorElement.textContent = error.message
   } finally {
@@ -259,8 +270,9 @@ feedbackList.addEventListener('submit', async (event) => {
     })
     adminReplyDrafts.delete(replyForm.dataset.adminReply)
     replaceFeedback(data.feedback)
+    mailJobs = data.mail_jobs || mailJobs
     renderFeedbacks()
-    showToast('回复已保存')
+    showToast('回复已保存；邮件发送状态见回复下方')
   } catch (error) {
     showToast(error.message)
     button.disabled = false
@@ -324,6 +336,58 @@ document.querySelector('#test-notification').addEventListener('click', async (ev
   } finally {
     event.currentTarget.disabled = false
   }
+})
+
+async function loadMailSettings() {
+  const data = await api('/api/admin/mail')
+  const c = data.config
+  document.querySelector('#mail-enabled').checked = c.enabled
+  for (const [id, key] of Object.entries({ host: 'host', port: 'port', encryption: 'encryption', auth: 'auth_method', username: 'username', from: 'from', name: 'from_name' })) {
+    document.querySelector(`#mail-${id}`).value = c[key] || ({ port: 465, encryption: 'tls', auth_method: 'auto', from_name: 'ZPIKA 客服' }[key] || '')
+  }
+  document.querySelector('#mail-password').placeholder = data.password_configured ? '已配置，留空保留' : '请输入密码或授权码'
+}
+
+document.querySelector('#mail-settings-form').addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const button = event.target.querySelector('button')
+  button.disabled = true
+  try {
+    const payload = { enabled: document.querySelector('#mail-enabled').checked }
+    for (const [id, key] of Object.entries({ host: 'host', port: 'port', encryption: 'encryption', auth: 'auth_method', username: 'username', from: 'from', name: 'from_name', password: 'password', 'admin-token': 'admin_token' })) {
+      const value = document.querySelector(`#mail-${id}`).value
+      payload[key] = id === 'port' ? Number(value) : value
+    }
+    await api('/api/admin/mail', { method: 'PUT', body: JSON.stringify(payload) })
+    document.querySelector('#mail-password').value = ''
+    document.querySelector('#mail-admin-token').value = ''
+    const session = await api('/api/admin/session')
+    csrfToken = session.csrf_token
+    await loadMailSettings()
+    showToast('邮件设置已保存')
+  } catch (error) { showToast(error.message) } finally { button.disabled = false }
+})
+
+document.querySelector('#mail-test-form').addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const button = event.target.querySelector('button')
+  button.disabled = true
+  try {
+    const data = await api('/api/admin/mail/test', { method: 'POST', body: JSON.stringify({ recipient: document.querySelector('#mail-test-recipient').value.trim() }) })
+    showToast(data.message)
+  } catch (error) { showToast(error.message) } finally { button.disabled = false }
+})
+
+feedbackList.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-mail-retry]')
+  if (!button) return
+  if (button.dataset.uncertain === 'true' && !window.confirm('上次邮件可能已经发送成功。请先确认收件情况，仍要补发吗？')) return
+  button.disabled = true
+  try {
+    await api(`/api/admin/feedbacks/${encodeURIComponent(button.dataset.feedbackId)}/replies/${encodeURIComponent(button.dataset.mailRetry)}/mail/retry`, { method: 'POST' })
+    await loadFeedbacks()
+    showToast('邮件已加入补发队列')
+  } catch (error) { showToast(error.message); button.disabled = false }
 })
 
 initialize()

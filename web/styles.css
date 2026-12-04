@@ -175,3 +175,11 @@ code { border-radius: 4px; padding: 2px 5px; background: var(--surface-muted); c
   .feedback-meta { flex-direction: column; gap: 8px; }
   .feedback-meta > div { align-items: flex-start; flex-direction: column; gap: 6px; }
 }
+
+.mail-settings-panel { margin-top: 24px; }
+.mail-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+.checkbox-label { display: flex !important; align-items: center; gap: 8px; }
+.checkbox-label input { width: auto; min-height: auto; }
+.mail-delivery { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+.mail-delivery button { min-height: 30px; padding: 4px 10px; font-size: 12px; }
+@media (max-width: 640px) { .mail-form-grid { grid-template-columns: 1fr; } }
